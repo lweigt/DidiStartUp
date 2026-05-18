@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ripple – Consequence Engine</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #060a14;
+      color: #e2e8f0;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      font-size: 13px;
+    }
+
+    /* ─── LEFT SIDEBAR ─── */
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.025);
+      border-right: 1px solid rgba(255,255,255,0.06);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-mark {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .logo-text {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+    .logo-text span { color: #8b5cf6; }
+    .logo-badge {
+      margin-left: auto;
+      font-size: 9px;
+      background: rgba(139,92,246,0.2);
+      color: #a78bfa;
+      border: 1px solid rgba(139,92,246,0.3);
+      border-radius: 4px;
+      padding: 2px 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .decision-card {
+      background: linear-gradient(135deg, rgba(139,92,246,0.12), rgba(59,130,246,0.08));
+      border: 1px solid rgba(139,92,246,0.25);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .decision-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .decision-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      line-height: 1.45;
+    }
+    .decision-meta {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+    .meta-chip {
+      font-size: 10px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 5px;
+      padding: 3px 7px;
+      color: #94a3b8;
+    }
+
+    .section-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+
+    /* Time horizon */
+    .time-buttons {
+      display: flex;
+      gap: 3px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .time-btn {
+      flex: 1;
+      padding: 6px 2px;
+      text-align: center;
+      font-size: 11px;
+      font-family: inherit;
+      border-radius: 5px;
+      cursor: pointer;
+      color: #475569;
+      background: none;
+      border: none;
+      transition: all 0.2s;
+    }
+    .time-btn.active {
+      background: rgba(139,92,246,0.25);
+      color: #c4b5fd;
+      font-weight: 600;
+    }
+
+    /* Domain filters */
+    .domain-filters {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .domain-filter {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.18s;
+      user-select: none;
+    }
+    .domain-filter.active {
+      border-color: rgba(255,255,255,0.07);
+      background: rgba(255,255,255,0.03);
+    }
+    .domain-filter:not(.active) { opacity: 0.35; }
+    .domain-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .domain-name { font-size: 12px; color: #cbd5e1; flex: 1; }
+    .domain-count {
+      font-size: 11px;
+      color: #475569;
+      background: rgba(255,255,255,0.05);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    /* Balance */
+    .balance-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .balance-numbers {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .bal-pos { font-size: 12px; color: #10b981; font-weight: 600; }
+    .bal-neg { font-size: 12px; color: #ef4444; font-weight: 600; }
+    .balance-track {
+      background: rgba(239,68,68,0.15);
+      border-radius: 999px;
+      height: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(239,68,68,0.1);
+    }
+    .balance-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      transition: width 0.4s ease;
+    }
+    .balance-sub {
+      margin-top: 8px;
+      font-size: 10px;
+      color: #475569;
+      text-align: center;
+    }
+
+    /* Quality Checklist */
+    .quality-card {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .quality-score {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .quality-score-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .quality-score-max {
+      font-size: 11px;
+      color: #475569;
+    }
+    .quality-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .quality-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .quality-icon {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .quality-icon.pass { background: rgba(16,185,129,0.2); color: #34d399; }
+    .quality-icon.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .quality-icon.fail { background: rgba(239,68,68,0.2); color: #f87171; }
+    .quality-label { color: #94a3b8; flex: 1; }
+    .quality-val { color: #64748b; font-weight: 500; font-size: 10px; }
+
+    /* Feature list */
+    .features { display: flex; flex-direction: column; gap: 2px; }
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      color: #64748b;
+      font-size: 12px;
+      transition: all 0.15s;
+      border: 1px solid transparent;
+    }
+    .feature-item:hover {
+      color: #94a3b8;
+      background: rgba(255,255,255,0.03);
+      border-color: rgba(255,255,255,0.05);
+    }
+    .feature-item.toggle-on {
+      color: #c4b5fd;
+      background: rgba(139,92,246,0.1);
+      border-color: rgba(139,92,246,0.25);
+    }
+    .feature-icon {
+      font-size: 13px;
+      width: 22px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .feature-tag {
+      margin-left: auto;
+      font-size: 9px;
+      background: rgba(139,92,246,0.15);
+      color: #a78bfa;
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    /* ─── CANVAS ─── */
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    #graph-svg { width: 100%; height: 100%; }
+
+    /* Tooltip */
+    .tt {
+      position: absolute;
+      background: rgba(8,14,28,0.96);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 12px 14px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s;
+      max-width: 240px;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .tt.show { opacity: 1; }
+    .tt-title { font-size: 13px; font-weight: 600; color: #fff; }
+    .tt-domain { font-size: 10px; margin-top: 3px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; }
+    .tt-prob-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .tt-prob-bar {
+      flex: 1;
+      height: 4px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+    .tt-prob-fill { height: 100%; border-radius: 99px; }
+    .tt-prob-range {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      background: rgba(255,255,255,0.15);
+      border-radius: 99px;
+    }
+    .tt-prob-val { font-size: 12px; font-weight: 600; }
+    .tt-stat { font-size: 11px; color: #64748b; margin-top: 8px; line-height: 1.5; font-style: italic; }
+    .tt-evidence {
+      display: inline-block;
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .ev-verified { background: rgba(16,185,129,0.15); color: #34d399; }
+    .ev-plausible { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .ev-unverified { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    .ev-reformulated { background: rgba(148,163,184,0.15); color: #94a3b8; }
+
+    /* Legend */
+    .legend {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 5;
+      background: rgba(8,14,28,0.5);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: #64748b;
+    }
+    .leg-line { width: 18px; height: 2px; border-radius: 1px; flex-shrink: 0; }
+    .leg-circle {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: rgba(148,163,184,0.15);
+    }
+
+    /* ─── RIGHT PANEL ─── */
+    .detail-panel {
+      width: 0;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.025);
+      border-left: 1px solid rgba(255,255,255,0.06);
+      overflow: hidden;
+      transition: width 0.3s cubic-bezier(0.4,0,0.2,1);
+      display: flex;
+      flex-direction: column;
+    }
+    .detail-panel.open { width: 296px; }
+    .detail-inner {
+      width: 296px;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+      height: 100%;
+    }
+    .detail-inner::-webkit-scrollbar { width: 4px; }
+    .detail-inner::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+
+    .detail-close {
+      align-self: flex-end;
+      background: none;
+      border: none;
+      color: #475569;
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      padding: 0;
+      transition: color 0.15s;
+    }
+    .detail-close:hover { color: #94a3b8; }
+
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .detail-icon {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .detail-title { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.3; }
+    .detail-order { font-size: 11px; color: #64748b; margin-top: 3px; }
+
+    .stat-block {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .stat-value { font-size: 32px; font-weight: 700; line-height: 1; }
+    .stat-label { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .stat-range {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stat-range-tag {
+      font-size: 9px;
+      background: rgba(255,255,255,0.05);
+      color: #64748b;
+      padding: 1px 5px;
+      border-radius: 3px;
+      letter-spacing: 0.5px;
+    }
+    .stat-bar-track {
+      margin-top: 12px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 999px;
+      height: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .stat-bar-range {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+    }
+    .stat-bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; position: relative; }
+
+    .impact-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+
+    .evidence-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 5px;
+      margin-top: 6px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .source-box {
+      background: rgba(255,255,255,0.02);
+      border-left: 2px solid rgba(255,255,255,0.1);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.6;
+    }
+    .note-box {
+      background: rgba(245,158,11,0.06);
+      border-left: 2px solid rgba(245,158,11,0.4);
+      border-radius: 0 8px 8px 0;
+      padding: 9px 12px;
+      font-size: 10.5px;
+      color: #fbbf24;
+      line-height: 1.55;
+    }
+
+    .conn-list { display: flex; flex-direction: column; gap: 6px; }
+    .conn-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.025);
+    }
+    .conn-arrow { font-size: 10px; flex-shrink: 0; }
+    .conn-prob { margin-left: auto; font-size: 11px; color: #475569; }
+
+    /* Hint bar */
+    .hint-bar {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      font-size: 11px;
+      color: #334155;
+      pointer-events: none;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+<!-- LEFT SIDEBAR -->
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">◎</div>
+    <div class="logo-text">ripple<span>.</span></div>
+    <div class="logo-badge">DEMO</div>
+  </div>
+
+  <div class="decision-card">
+    <div class="decision-label">Entscheidung</div>
+    <div class="decision-title">Jobwechsel nach Berlin – neue Stelle in Tech-Startup</div>
+    <div class="decision-meta">
+      <span class="meta-chip">Karriere</span>
+      <span class="meta-chip">Umzug</span>
+      <span class="meta-chip">Finanzen</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">Zeithorizont</div>
+    <div class="time-buttons">
+      <button class="time-btn">6M</button>
+      <button class="time-btn active">1J</button>
+      <button class="time-btn">3J</button>
+      <button class="time-btn">5J</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">Bereiche</div>
+    <div class="domain-filters" id="domain-filters">
+      <!-- gefüllt per JS -->
+    </div>
+  </div>
+
+  <div class="balance-card">
+    <div class="section-label">Konsequenz-Bilanz</div>
+    <div class="balance-numbers">
+      <span class="bal-pos" id="bal-pos">↑ – positiv</span>
+      <span class="bal-neg" id="bal-neg">↓ – negativ</span>
+    </div>
+    <div class="balance-track">
+      <div class="balance-fill" id="balance-fill" style="width:36%"></div>
+    </div>
+    <div class="balance-sub" id="balance-sub">Nettoeffekt: –</div>
+  </div>
+
+  <!-- Quality Checklist -->
+  <div class="quality-card">
+    <div class="section-label">Graph-Qualität</div>
+    <div class="quality-score">
+      <span class="quality-score-val" id="q-score">–</span>
+      <span class="quality-score-max">/ 7 Kriterien erfüllt</span>
+    </div>
+    <div class="quality-list" id="quality-list">
+      <!-- gefüllt per JS -->
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">Features</div>
+    <div class="features">
+      <div class="feature-item toggle-on" id="toggle-confidence">
+        <span class="feature-icon">📊</span>
+        Konfidenz-Bänder
+        <span class="feature-tag">mock</span>
+      </div>
+      <div class="feature-item" id="toggle-unverified">
+        <span class="feature-icon">⚠</span>
+        Nur belegte zeigen
+        <span class="feature-tag">filter</span>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon">👥</span>
+        Ähnliche Profile (2.847)
+        <span class="feature-tag">bald</span>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon">📚</span>
+        Studien & Quellen
+        <span class="feature-tag">bald</span>
+      </div>
+      <div class="feature-item">
+        <span class="feature-icon">↗</span>
+        Exportieren / Teilen
+        <span class="feature-tag">bald</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN CANVAS -->
+<div class="canvas-wrap" id="canvas-wrap">
+  <svg id="graph-svg"></svg>
+
+  <div class="tt" id="tooltip">
+    <div class="tt-title" id="tt-title"></div>
+    <div class="tt-domain" id="tt-domain"></div>
+    <div class="tt-prob-row">
+      <div class="tt-prob-bar">
+        <div class="tt-prob-range" id="tt-range"></div>
+        <div class="tt-prob-fill" id="tt-bar"></div>
+      </div>
+      <span class="tt-prob-val" id="tt-val"></span>
+    </div>
+    <div class="tt-stat" id="tt-stat"></div>
+    <span class="tt-evidence" id="tt-evidence"></span>
+  </div>
+
+  <div class="legend">
+    <div class="legend-row">
+      <div class="leg-item">
+        <div class="leg-line" style="background:rgba(148,163,184,0.4)"></div>
+        Kausalkette
+      </div>
+      <div class="leg-item">
+        <div class="leg-line" style="background:repeating-linear-gradient(90deg,rgba(148,163,184,0.3) 0,rgba(148,163,184,0.3) 3px,transparent 3px,transparent 7px)"></div>
+        Wechselwirkung
+      </div>
+    </div>
+    <div class="legend-row">
+      <div class="leg-item">
+        <div class="leg-circle" style="border:1.5px solid #10b981"></div>
+        Belegt
+      </div>
+      <div class="leg-item">
+        <div class="leg-circle" style="border:1.5px solid #60a5fa"></div>
+        Plausibel
+      </div>
+      <div class="leg-item">
+        <div class="leg-circle" style="border:1.5px dashed #fbbf24"></div>
+        Unbelegt
+      </div>
+      <div class="leg-item">
+        <div class="leg-circle" style="border:1.5px dotted #94a3b8"></div>
+        Umformuliert
+      </div>
+    </div>
+  </div>
+
+  <div class="hint-bar">Klick = Details · Scroll = Zoom · Drag = Bewegen</div>
+</div>
+
+<!-- RIGHT DETAIL PANEL -->
+<div class="detail-panel" id="detail-panel">
+  <div class="detail-inner">
+    <button class="detail-close" id="detail-close">×</button>
+
+    <div class="detail-header">
+      <div class="detail-icon" id="detail-icon">⚡</div>
+      <div>
+        <div class="detail-title" id="detail-title">–</div>
+        <div class="detail-order" id="detail-order">–</div>
+      </div>
+    </div>
+
+    <div class="stat-block">
+      <div class="stat-value" id="detail-prob-val">–</div>
+      <div class="stat-label">Eintrittswahrscheinlichkeit (bedingt)</div>
+      <div class="stat-bar-track">
+        <div class="stat-bar-range" id="detail-prob-range"></div>
+        <div class="stat-bar-fill" id="detail-prob-bar" style="width:0%"></div>
+      </div>
+      <div class="stat-range" id="detail-prob-range-text">
+        <span class="stat-range-tag">Mock-Konfidenz</span>
+        <span id="detail-prob-range-vals">–</span>
+      </div>
+      <div class="impact-badge" id="detail-impact">–</div>
+      <span class="evidence-badge" id="detail-evidence">–</span>
+    </div>
+
+    <div id="sect-stat" style="display:none">
+      <div class="section-label">Datenpunkt</div>
+      <div class="source-box" id="detail-stat-text"></div>
+    </div>
+
+    <div id="sect-source" style="display:none">
+      <div class="section-label">Quelle</div>
+      <div class="source-box" id="detail-source-text" style="border-left-color:rgba(139,92,246,0.4)"></div>
+    </div>
+
+    <div id="sect-note" style="display:none">
+      <div class="section-label">Anmerkung</div>
+      <div class="note-box" id="detail-note-text"></div>
+    </div>
+
+    <div>
+      <div class="section-label">Verbundene Konsequenzen</div>
+      <div class="conn-list" id="detail-conns"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const DOMAIN_COLORS = {
+  decision:     '#8b5cf6',
+  financial:    '#f59e0b',
+  social:       '#3b82f6',
+  professional: '#10b981',
+  health:       '#ef4444',
+};
+
+const DOMAIN_LABELS = {
+  financial: 'Finanzen', social: 'Sozial', professional: 'Karriere', health: 'Gesundheit'
+};
+
+const DOMAIN_ICONS = {
+  financial: '💰', social: '👥', professional: '📈', health: '❤️'
+};
+
+const IMPACT_COLORS = { positive: '#10b981', negative: '#ef4444', neutral: '#94a3b8' };
+
+// Evidence-Klassen:
+//   verified     – Datenpunkt direkt aus seriöser Quelle ableitbar, faktisch determiniert oder mathematisch klar
+//   plausible    – Quelle real, Datenpunkt grob konsistent mit Forschungslage, exakter Wert geschätzt
+//   unverified   – Konkrete Zahl nicht eindeutig aus einer Einzelquelle verifizierbar
+//   reformulated – Knoten wurde inhaltlich neu gefasst; Wahrscheinlichkeit ist konzeptuelle Schätzung
+
+const NODES = [
+  {
+    id: 'root', label: 'Jobwechsel\nnach Berlin', domain: 'decision', order: 0,
+    probability: 1.0, impact: 'neutral',
+  },
+
+  // ── 1st order ──────────────────────────────────────────────────────────────
+  {
+    id: 'salary', label: 'Gehalts-\nerhöhung', domain: 'financial', order: 1,
+    parent: 'root', probability: 0.78, impact: 'positive',
+    stat: 'Bei Jobwechsel im Tech-Sektor: Ø Gehaltssprung +15 bis +30 % gegenüber Verbleib; nicht jeder Wechsler erhält eine Erhöhung.',
+    source: 'Stepstone Gehaltsreport 2024 (existiert; konkrete Branchen-Median-Werte schwanken jahresweise).',
+    evidence: 'plausible',
+    prob_low: 0.65, prob_high: 0.90,
+  },
+  {
+    id: 'workload', label: 'Erhöhte\nArbeits-\nbelastung', domain: 'professional', order: 1,
+    parent: 'root', probability: 0.70, impact: 'negative',
+    stat: 'In Tech-Startups häufig 45–55 Std./Woche statt 38–40 in Konzernen; gilt nicht universell.',
+    source: 'Gallup State of the Workplace 2023; Bitkom „Arbeit in der digitalen Welt"',
+    evidence: 'unverified',
+    note: 'Exakte Quote „72 %" aus der Vorversion war einer einzelnen Quelle nicht eindeutig zuzuordnen.',
+    prob_low: 0.55, prob_high: 0.85,
+  },
+  {
+    id: 'network', label: 'Neues\nBerufs-\nnetzwerk', domain: 'social', order: 1,
+    parent: 'root', probability: 0.85, impact: 'positive',
+    stat: 'Berlin hat eine der dichtesten Tech-Communities Europas; neue Kontakte entstehen bei neuer Stelle nahezu unvermeidlich.',
+    source: 'Startup Heatmap Europe (EU-Startups); LinkedIn Economic Graph',
+    evidence: 'plausible',
+    prob_low: 0.75, prob_high: 0.95,
+  },
+  {
+    id: 'reloc_stress', label: 'Umzugs-\nbelastung', domain: 'health', order: 1,
+    parent: 'root', probability: 0.85, impact: 'negative',
+    stat: 'Wohnortwechsel ist auf der Holmes-Rahe Stressskala mit 20 LCU (von 100) gelistet; Großstadtumzug typischerweise höher durch Bürokratie + Wohnungssuche.',
+    source: 'Holmes & Rahe, J. Psychosomatic Research, 1967',
+    evidence: 'verified',
+    prob_low: 0.75, prob_high: 0.95,
+  },
+
+  // ── 2nd order: from SALARY ─────────────────────────────────────────────────
+  {
+    id: 'invest_power', label: 'Mehr\nInvestitions-\nkraft', domain: 'financial', order: 2,
+    parent: 'salary', probability: 0.55, impact: 'positive',
+    stat: 'Bei Gehaltserhöhung erhöht ein Teil der Haushalte die Sparrate – stark abhängig von Lifestyle-Inflation (vgl. Cross-Effect).',
+    source: 'Bundesbank Haushaltsbefragung (PHF); allgemeine Konsumforschung',
+    evidence: 'unverified',
+    note: 'Konkrete „65 %"-Quote aus Vorversion ohne klare Einzelquelle – konservativ herabgesetzt.',
+    prob_low: 0.40, prob_high: 0.70,
+  },
+  {
+    id: 'lifestyle_inf', label: 'Lifestyle-\nInflation', domain: 'financial', order: 2,
+    parent: 'salary', probability: 0.65, impact: 'negative',
+    stat: 'Ein Großteil der Personen erhöht nach Gehaltssprung die Ausgaben überproportional („hedonic adaptation"); Studienlage variiert.',
+    source: 'Journal of Economic Psychology (mehrere Arbeiten zu „lifestyle creep"); Frey & Stutzer',
+    evidence: 'plausible',
+    prob_low: 0.50, prob_high: 0.80,
+  },
+  {
+    id: 'tax_burden', label: 'Höhere\nSteuerlast', domain: 'financial', order: 2,
+    parent: 'salary', probability: 0.95, impact: 'negative',
+    stat: 'Bei Brutto-Sprung über ~70k €/Jahr greift in DE der Spitzensteuersatz (42 %), oberhalb 277k € sogar 45 %. Nettozuwachs ist deutlich kleiner als Bruttozuwachs.',
+    source: 'BMF, §32a EStG',
+    evidence: 'verified',
+    prob_low: 0.90, prob_high: 1.00,
+  },
+  {
+    id: 'startup_risk', label: 'Startup-\nAusfallrisiko', domain: 'professional', order: 2,
+    parent: 'workload', probability: 0.30, impact: 'negative',
+    stat: 'Etwa 30 – 40 % der Startups scheitern in den ersten 3 Jahren; in Tech höher in Frühphasen.',
+    source: 'KfW Gründungsmonitor; CB Insights „Startup Failure Post-Mortems"',
+    evidence: 'plausible',
+    note: 'Bedingt auf Tech-Startup-Profil; bei späten/funded Series-B+ Startups deutlich niedriger.',
+    prob_low: 0.20, prob_high: 0.45,
+  },
+
+  // ── 2nd order: from NETWORK ────────────────────────────────────────────────
+  {
+    id: 'new_friendships', label: 'Neue\nFreund-\nschaften', domain: 'social', order: 2,
+    parent: 'network', probability: 0.55, impact: 'positive',
+    stat: 'Knüpfung enger Freundschaften (>4 h gemeinsame Zeit/Woche) braucht im Schnitt 6–12 Monate; gelingt nicht jedem Zugezogenen.',
+    source: 'Hall, J. Social and Personal Relationships, 2018',
+    evidence: 'plausible',
+    prob_low: 0.40, prob_high: 0.70,
+  },
+  {
+    id: 'career_opps', label: 'Neue\nKarriere-\nchancen', domain: 'professional', order: 2,
+    parent: 'network', probability: 0.65, impact: 'positive',
+    stat: 'Aktives Netzwerk in Tech-Hub korreliert mit höherer Häufigkeit weiterer Jobangebote; Mehrheit erhält innerhalb 24 Monaten zumindest informelle Anfragen.',
+    source: 'LinkedIn Economic Graph (Open Reports)',
+    evidence: 'plausible',
+    prob_low: 0.50, prob_high: 0.80,
+  },
+
+  // ── 2nd order: from WORKLOAD ───────────────────────────────────────────────
+  {
+    id: 'recovery_loss', label: 'Reduzierte\nErholungs-\nzeit', domain: 'health', order: 2,
+    parent: 'workload', probability: 0.65, impact: 'negative',
+    stat: 'Subjektiv erlebte Erholungszeit (Schlaf, Wochenende) sinkt bei Mehrarbeit ≥10 % – als eigenständiger Zustand gegenüber objektiver Arbeitszeit modelliert.',
+    source: 'DGB-Index Gute Arbeit; Reichert et al., 2020',
+    evidence: 'plausible',
+    prob_low: 0.50, prob_high: 0.80,
+  },
+  {
+    id: 'burnout_risk', label: 'Burnout-\nRisiko ↑', domain: 'health', order: 2,
+    parent: 'workload', probability: 0.30, impact: 'negative',
+    stat: 'Erhöhte Burnout-Inzidenz bei kombinierten Stressoren (neuer Job + Umzug); exakte Quote variiert mit Definition.',
+    source: 'Maslach & Leiter, „The Truth about Burnout"; Gallup',
+    evidence: 'unverified',
+    prob_low: 0.20, prob_high: 0.45,
+  },
+
+  // ── 2nd order: from RELOC_STRESS ──────────────────────────────────────────
+  {
+    id: 'cost_living', label: 'Höhere\nLebens-\nhaltungskosten', domain: 'financial', order: 2,
+    parent: 'reloc_stress', probability: 0.98, impact: 'negative',
+    stat: 'Berlin: deutlich höhere Angebotsmieten als deutsche Mittelstädte (Ø Neuvermietung ~14 €/m² Kalt vs. 8–10 €/m² in vielen anderen Städten).',
+    source: 'ImmobilienScout24 WohnBarometer; CBRE Wohnmarktbericht',
+    evidence: 'verified',
+    note: 'Faktisch fast deterministisch – wer aus günstigerem Ort nach Berlin zieht, hat höhere Wohnkosten.',
+    prob_low: 0.95, prob_high: 1.00,
+  },
+  {
+    id: 'bureaucracy', label: 'Bürokratischer\nAufwand', domain: 'professional', order: 2,
+    parent: 'reloc_stress', probability: 1.00, impact: 'negative',
+    stat: 'Ummeldung, Krankenkasse, Steueradresse, GEZ, ggf. Wohnberechtigung – mehrere Termine bei Berliner Bürgerämtern. Wartezeiten oft 4–8 Wochen.',
+    source: 'Berlin.de Bürgerservice (Termin-Verfügbarkeit); RBB-Berichterstattung',
+    evidence: 'plausible',
+    prob_low: 1.00, prob_high: 1.00,
+  },
+  {
+    id: 'housing_struggle', label: 'Schwierige\nWohnungs-\nsuche', domain: 'social', order: 2,
+    parent: 'reloc_stress', probability: 0.75, impact: 'negative',
+    stat: 'Wohnungsmarkt Berlin: Angebotslücke; sehr viele Bewerber pro Inserat (häufig dreistellig).',
+    source: 'IW Köln Wohnungsmarktstudie; Berliner Mieterverein',
+    evidence: 'plausible',
+    note: 'Grobe Schätzung. Exakte Quote „verlängerte Suche / Kompromisse" ist nicht aus einer Einzelquelle eindeutig ableitbar.',
+    prob_low: 0.55, prob_high: 0.90,
+  },
+  {
+    id: 'old_contacts', label: 'Distanz zu\nalten\nKontakten', domain: 'social', order: 2,
+    parent: 'reloc_stress', probability: 0.70, impact: 'negative',
+    stat: 'Räumliche Distanz senkt Kontakthäufigkeit messbar; viele Beziehungen werden nach Umzug seltener.',
+    source: 'SOEP (Sozio-oekonomisches Panel); Mollenhorst et al.',
+    evidence: 'plausible',
+    prob_low: 0.55, prob_high: 0.85,
+  },
+  {
+    id: 'family_distance', label: 'Familien-\ndistanz', domain: 'social', order: 2,
+    parent: 'reloc_stress', probability: 0.90, impact: 'negative',
+    stat: 'Wenn Herkunftsfamilie nicht in Berlin lebt: räumliche Distanz nahezu sicher; Auswirkung auf Kontakthäufigkeit und Alltagsunterstützung.',
+    source: 'SOEP zu intergenerationaler Wohnentfernung',
+    evidence: 'unverified',
+    note: 'Impact-Zuordnung ambivalent: kann entlasten (Autonomie) oder belasten (fehlende Unterstützung). Aktuell als „negativ" gewertet; Diskussion offen.',
+    prob_low: 0.80, prob_high: 1.00,
+  },
+  {
+    id: 'rel_strain', label: 'Partner-\nschafts-\nspannungen', domain: 'social', order: 2,
+    parent: 'reloc_stress', probability: 0.40, impact: 'negative',
+    stat: 'In der Umzugsphase berichten viele Paare temporär erhöhte Konflikte; gilt für Paare, nicht für Single-Profile.',
+    source: 'Journal of Marriage and Family (mehrere Studien zu „relocation strain")',
+    evidence: 'plausible',
+    note: 'Bedingt auf vorhandene Partnerschaft. Bei Single-Nutzern nicht anwendbar.',
+    prob_low: 0.30, prob_high: 0.55,
+  },
+  {
+    id: 'city_lifestyle', label: 'Neue Stadt-\nqualitäten', domain: 'social', order: 2,
+    parent: 'reloc_stress', probability: 0.65, impact: 'positive',
+    stat: 'Berlin bietet hohe kulturelle Dichte (Theater, Clubs, Internationalität); subjektive Bewertung variiert stark mit Nutzerpräferenz.',
+    source: 'Numbeo Quality of Life Index; subjektive Erfahrungswerte',
+    evidence: 'reformulated',
+    note: 'Vormalige Mercer-Quelle entfernt: Mercer rankt international, nicht innerhalb Deutschlands. Wahrscheinlichkeit hier reflektiert „erlebt diese Qualität als positiv".',
+    prob_low: 0.45, prob_high: 0.80,
+  },
+
+  // ── 3rd order ──────────────────────────────────────────────────────────────
+  {
+    id: 'savings_drop', label: 'Geringere\nErsparnis', domain: 'financial', order: 3,
+    parent: 'cost_living', probability: 0.60, impact: 'negative',
+    stat: 'Höhere Wohnkosten + Lebenshaltungsanpassungen führen bei vielen Großstadt-Zugezogenen zu sinkender Netto-Sparquote im ersten Jahr.',
+    source: 'Bundesbank Sparquoten-Statistik (regional); GfK',
+    evidence: 'unverified',
+    prob_low: 0.40, prob_high: 0.80,
+  },
+  {
+    id: 'debt_risk', label: 'Verschuldungs-\nrisiko ↑', domain: 'financial', order: 3,
+    parent: 'lifestyle_inf', probability: 0.25, impact: 'negative',
+    stat: 'Lifestyle-Inflation korreliert mit erhöhter Wahrscheinlichkeit für Konsum- oder Dispokredite. Exakte Quote schwer abgrenzbar.',
+    source: 'Schufa Kredit-Kompass',
+    evidence: 'unverified',
+    prob_low: 0.15, prob_high: 0.40,
+  },
+  {
+    id: 'compound_wealth', label: 'Vermögens-\naufbau', domain: 'financial', order: 3,
+    parent: 'invest_power', probability: 0.50, impact: 'positive',
+    stat: 'Bei tatsächlich realisierter Erhöhung der Sparrate (z.B. +500 €/Monat in breit gestreute ETFs): ~75–110k € Endwert nach 10 Jahren bei 6–7 % p.a. Erwartungsrendite.',
+    source: 'Rechenmodell auf Basis MSCI World historischer Renditen; Finanztest',
+    evidence: 'plausible',
+    note: 'Konditional auf invest_power; ist die Erhöhte Sparrate nicht real, fällt der Effekt aus.',
+    prob_low: 0.35, prob_high: 0.65,
+  },
+  {
+    id: 'isolation', label: 'Soziale\nIsolation', domain: 'social', order: 3,
+    parent: 'old_contacts', probability: 0.30, impact: 'negative',
+    stat: 'Ein relevanter Anteil Zugezogener berichtet im ersten Jahr klinisch bedeutsame Einsamkeit (UCLA-Skala).',
+    source: 'Robert Koch Institut Gesundheitssurvey; DIW Einsamkeitsmonitor',
+    evidence: 'unverified',
+    note: 'Vorversion gab "34 %" mit RKI als Quelle an; ich konnte die exakte Zahl nicht eindeutig zuordnen – konservativ auf 0.30 belassen, evidence=unverified.',
+    prob_low: 0.20, prob_high: 0.45,
+  },
+  {
+    id: 'belonging', label: 'Zugehörig-\nkeitsgefühl', domain: 'social', order: 3,
+    parent: 'new_friendships', probability: 0.65, impact: 'positive',
+    stat: 'Soziale Einbindung ist robuster Prädiktor für Wohlbefinden; bei tatsächlich realisierten engen Freundschaften berichten die meisten gesteigertes Lebensgefühl.',
+    source: 'Waldinger & Schulz, Harvard Study of Adult Development',
+    evidence: 'plausible',
+    prob_low: 0.50, prob_high: 0.80,
+  },
+  {
+    id: 'further_offers', label: 'Weitere\nJobangebote', domain: 'professional', order: 3,
+    parent: 'career_opps', probability: 0.50, impact: 'positive',
+    stat: 'Bei aktivem Netzwerk in Tech-Hub: häufige informelle Anfragen, Frequenz schwankt mit Funktion und Seniorität.',
+    source: 'LinkedIn Talent Insights',
+    evidence: 'plausible',
+    prob_low: 0.35, prob_high: 0.65,
+  },
+  {
+    id: 'health_decline', label: 'Physische\nBeschwerden', domain: 'health', order: 3,
+    parent: 'burnout_risk', probability: 0.40, impact: 'negative',
+    stat: 'Burnout ist mit erhöhtem Risiko für kardiovaskuläre und muskuloskelettale Erkrankungen assoziiert; Hazard Ratios in Meta-Analysen ~1.3–1.4.',
+    source: 'Salvagioni et al., PLOS ONE 2017 (Systematic Review)',
+    evidence: 'plausible',
+    prob_low: 0.25, prob_high: 0.55,
+  },
+  {
+    id: 'separation', label: 'Trennungs-\nrisiko ↑',  domain: 'social', order: 3,
+    parent: 'rel_strain', probability: 0.20, impact: 'negative',
+    stat: 'Umzugsbezogener Stress korreliert mit erhöhter Trennungsrate in den Folgejahren; Hazard Ratios in der Literatur in der Region 1.5–2.5.',
+    source: 'Boyle et al., Demography 2008; Cooke',
+    evidence: 'unverified',
+    note: 'Vormalige Zahl „2.3×" ist ein Hazard Ratio, keine bedingte Wahrscheinlichkeit. 0.20 hier als grobe abgeleitete Punktschätzung – exakte Population unklar.',
+    prob_low: 0.10, prob_high: 0.30,
+  },
+  {
+    id: 'mental', label: 'Psychische\nBelastung', domain: 'health', order: 3,
+    parent: 'isolation', probability: 0.30, impact: 'negative',
+    stat: 'Chronische Einsamkeit ist robuster Risikofaktor für Depression; Meta-Analysen zeigen erhöhte Inzidenz.',
+    source: 'Cacioppo & Cacioppo; WHO Mental Health Reports',
+    evidence: 'plausible',
+    prob_low: 0.20, prob_high: 0.45,
+  },
+];
+
+// Cross-Effects (bidirektionalität gekennzeichnet)
+const CROSS_EFFECTS = [
+  { from: 'cost_living',     to: 'invest_power', label: 'reduziert' },
+  { from: 'tax_burden',      to: 'invest_power', label: 'reduziert' },
+  { from: 'lifestyle_inf',   to: 'invest_power', label: 'reduziert' },
+  { from: 'isolation',       to: 'mental',       label: 'verursacht' },
+  { from: 'workload',        to: 'rel_strain',   label: 'verstärkt' },
+  { from: 'recovery_loss',   to: 'rel_strain',   label: 'verstärkt' },
+  { from: 'lifestyle_inf',   to: 'savings_drop', label: 'verstärkt' },
+  { from: 'burnout_risk',    to: 'rel_strain',   label: 'verstärkt' },
+  { from: 'city_lifestyle',  to: 'belonging',    label: 'fördert' },
+  { from: 'startup_risk',    to: 'invest_power', label: 'gefährdet' },
+  { from: 'recovery_loss',   to: 'burnout_risk', label: 'verstärkt' },
+  { from: 'family_distance', to: 'isolation',    label: 'verstärkt' },
+];
+
+// ─── LAYOUT ──────────────────────────────────────────────────────────────────
+
+const RADII = { 0: 0, 1: 180, 2: 360, 3: 540 };
+
+const byId = {};
+NODES.forEach(n => byId[n.id] = n);
+
+const byOrder = { 0: [], 1: [], 2: [], 3: [] };
+NODES.forEach(n => byOrder[n.order].push(n));
+
+byOrder[0][0].angle = 0;
+
+// Order 1 – spread evenly
+byOrder[1].forEach((n, i) => {
+  n.angle = (i / byOrder[1].length) * Math.PI * 2 - Math.PI / 2;
+});
+
+function assignChildAngles(children, stepRad) {
+  const grouped = {};
+  children.forEach(n => {
+    if (!grouped[n.parent]) grouped[n.parent] = [];
+    grouped[n.parent].push(n);
+  });
+  Object.entries(grouped).forEach(([pid, kids]) => {
+    const pa = byId[pid].angle;
+    const total = (kids.length - 1) * stepRad;
+    kids.forEach((n, i) => {
+      n.angle = pa - total / 2 + i * stepRad;
+    });
+  });
+}
+
+// Order 2: kleinere Schrittweite, da reloc_stress jetzt 7 Kinder hat
+assignChildAngles(byOrder[2], Math.PI / 11);   // ≈ 16°
+assignChildAngles(byOrder[3], Math.PI / 12);    // ≈ 15°
+
+// Cartesian positions
+NODES.forEach(n => {
+  const r = RADII[n.order];
+  n.x = r * Math.cos(n.angle || 0);
+  n.y = r * Math.sin(n.angle || 0);
+});
+
+const H_EDGES = NODES.filter(n => n.parent).map(n => ({ from: n.parent, to: n.id }));
+
+// ─── DOMAIN FILTER MARKUP ───────────────────────────────────────────────────
+
+const dfRoot = document.getElementById('domain-filters');
+['financial','social','professional','health'].forEach(d => {
+  const count = NODES.filter(n => n.domain === d).length;
+  const el = document.createElement('div');
+  el.className = 'domain-filter active';
+  el.dataset.domain = d;
+  el.innerHTML = `
+    <div class="domain-dot" style="background:${DOMAIN_COLORS[d]}"></div>
+    <span class="domain-name">${DOMAIN_LABELS[d]}</span>
+    <span class="domain-count">${count}</span>`;
+  dfRoot.appendChild(el);
+});
+
+// ─── BALANCE ────────────────────────────────────────────────────────────────
+
+const posCount = NODES.filter(n => n.impact === 'positive' && n.order > 0).length;
+const negCount = NODES.filter(n => n.impact === 'negative' && n.order > 0).length;
+const neuCount = NODES.filter(n => n.impact === 'neutral' && n.order > 0).length;
+document.getElementById('bal-pos').textContent = `↑ ${posCount} positiv`;
+document.getElementById('bal-neg').textContent = `↓ ${negCount} negativ`;
+const balPct = posCount / (posCount + negCount) * 100;
+document.getElementById('balance-fill').style.width = `${balPct.toFixed(0)}%`;
+document.getElementById('balance-sub').textContent =
+  balPct >= 55 ? 'Nettoeffekt: eher positiv'
+  : balPct <= 40 ? 'Nettoeffekt: eher negativ (1J-Horizont)'
+  : 'Nettoeffekt: ambivalent';
+
+// ─── QUALITY CHECKLIST ──────────────────────────────────────────────────────
+
+function pct(v, total) { return total ? Math.round(v / total * 100) : 0; }
+
+const nodesNonRoot = NODES.filter(n => n.order > 0);
+const withSource = nodesNonRoot.filter(n => n.source).length;
+const verified = nodesNonRoot.filter(n => n.evidence === 'verified' || n.evidence === 'plausible').length;
+const unverified = nodesNonRoot.filter(n => n.evidence === 'unverified').length;
+
+// Doppelzählungsprüfung: bekannte konzeptionelle Überlappungen
+const overlapPairs = [
+  // ['workload', 'recovery_loss'] – differenziert: objektive Belastung vs. subjektive Erholung
+];
+
+const checks = [
+  {
+    label: 'Quellendeckung ≥ 70 %',
+    val: `${pct(withSource, nodesNonRoot.length)} %`,
+    pass: pct(withSource, nodesNonRoot.length) >= 70,
+  },
+  {
+    label: 'Belegte/plausible Knoten ≥ 70 %',
+    val: `${pct(verified, nodesNonRoot.length)} %`,
+    pass: pct(verified, nodesNonRoot.length) >= 70,
+  },
+  {
+    label: 'Wahrscheinlichkeit ≤ Eltern-Wahrscheinlichkeit',
+    val: 'lokal geprüft',
+    pass: NODES.filter(n => n.parent && byId[n.parent] && n.probability > byId[n.parent].probability + 0.05).length === 0,
+  },
+  {
+    label: 'Keine Knoten ohne Stat-Feld',
+    val: `${nodesNonRoot.filter(n => !n.stat).length} fehlend`,
+    pass: nodesNonRoot.every(n => !!n.stat),
+  },
+  {
+    label: 'Ordnungsintegrität (Parent existiert)',
+    val: 'ok',
+    pass: NODES.filter(n => n.parent && !byId[n.parent]).length === 0,
+  },
+  {
+    label: 'Keine bekannten Doppelzählungen',
+    val: `${overlapPairs.length} markiert`,
+    pass: overlapPairs.length === 0,
+  },
+  {
+    label: 'Unverifizierte Knoten markiert',
+    val: `${unverified} unbelegt`,
+    pass: true, // visuell sichtbar gemacht
+    warn: unverified > nodesNonRoot.length * 0.3,
+  },
+];
+
+const scoreVal = checks.filter(c => c.pass && !c.warn).length;
+document.getElementById('q-score').textContent = scoreVal;
+
+const qList = document.getElementById('quality-list');
+checks.forEach(c => {
+  const cls = c.warn ? 'warn' : (c.pass ? 'pass' : 'fail');
+  const icon = c.warn ? '!' : (c.pass ? '✓' : '✕');
+  const el = document.createElement('div');
+  el.className = 'quality-item';
+  el.innerHTML = `
+    <div class="quality-icon ${cls}">${icon}</div>
+    <span class="quality-label">${c.label}</span>
+    <span class="quality-val">${c.val}</span>`;
+  qList.appendChild(el);
+});
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+
+const wrap = document.getElementById('canvas-wrap');
+const svg  = d3.select('#graph-svg');
+
+const defs = svg.append('defs');
+Object.entries(DOMAIN_COLORS).forEach(([key, col]) => {
+  const f = defs.append('filter')
+    .attr('id', `glow-${key}`)
+    .attr('x', '-60%').attr('y', '-60%')
+    .attr('width', '220%').attr('height', '220%');
+  f.append('feGaussianBlur').attr('stdDeviation', 5).attr('result', 'blur');
+  const m = f.append('feMerge');
+  m.append('feMergeNode').attr('in', 'blur');
+  m.append('feMergeNode').attr('in', 'SourceGraphic');
+});
+
+const g = svg.append('g').attr('id', 'root-g');
+
+// Ring guides
+[1,2,3].forEach(ord => {
+  g.append('circle')
+    .attr('r', RADII[ord])
+    .attr('fill', 'none')
+    .attr('stroke', 'rgba(255,255,255,0.028)')
+    .attr('stroke-dasharray', '3 9');
+
+  const labels = ['','1. Ordnung','2. Ordnung','3. Ordnung'];
+  g.append('text')
+    .attr('x', RADII[ord] + 8)
+    .attr('y', -6)
+    .attr('fill', 'rgba(255,255,255,0.1)')
+    .attr('font-size', '9px')
+    .attr('font-family', 'Inter, sans-serif')
+    .attr('letter-spacing', '1px')
+    .text(labels[ord]);
+});
+
+// Hierarchical edges
+const edgeG = g.append('g');
+
+H_EDGES.forEach(e => {
+  const f = byId[e.from], t = byId[e.to];
+  if (!f || !t) return;
+  const col = DOMAIN_COLORS[t.domain];
+  const mx = (f.x + t.x) / 2;
+  const my = (f.y + t.y) / 2;
+  const dx = t.x - f.x, dy = t.y - f.y;
+  const cx = mx - 0.12 * dy;
+  const cy = my + 0.12 * dx;
+
+  edgeG.append('path')
+    .attr('d', `M${f.x},${f.y} Q${cx},${cy} ${t.x},${t.y}`)
+    .attr('fill', 'none')
+    .attr('stroke', col)
+    .attr('stroke-opacity', 0.22)
+    .attr('stroke-width', 1.5)
+    .attr('class', `edge domain-${t.domain}`);
+});
+
+// Cross-effect edges
+const crossG = g.append('g');
+
+CROSS_EFFECTS.forEach(e => {
+  const f = byId[e.from], t = byId[e.to];
+  if (!f || !t) return;
+  const mx = (f.x + t.x) / 2;
+  const my = (f.y + t.y) / 2;
+  const dx = t.x - f.x, dy = t.y - f.y;
+  const cx = mx - dy * 0.45;
+  const cy = my + dx * 0.45;
+
+  crossG.append('path')
+    .attr('d', `M${f.x},${f.y} Q${cx},${cy} ${t.x},${t.y}`)
+    .attr('fill', 'none')
+    .attr('stroke', 'rgba(255,255,255,0.18)')
+    .attr('stroke-width', 1)
+    .attr('stroke-dasharray', '4 5')
+    .attr('class', 'cross-edge');
+
+  crossG.append('text')
+    .attr('x', mx + (cx - mx) * 0.6)
+    .attr('y', my + (cy - my) * 0.6)
+    .attr('text-anchor', 'middle')
+    .attr('fill', 'rgba(255,255,255,0.22)')
+    .attr('font-size', '8px')
+    .attr('font-family', 'Inter,sans-serif')
+    .attr('class', 'cross-label')
+    .text(e.label);
+});
+
+// Nodes
+const nodeG = g.append('g');
+
+function nodeR(n) {
+  return n.order === 0 ? 46 : n.order === 1 ? 32 : n.order === 2 ? 26 : 22;
+}
+
+function hexRgb(hex) {
+  const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return r ? `${parseInt(r[1],16)},${parseInt(r[2],16)},${parseInt(r[3],16)}` : '255,255,255';
+}
+
+function evidenceStroke(ev) {
+  // gibt Dasharray für Border zurück
+  switch (ev) {
+    case 'verified':     return null;          // durchgezogen
+    case 'plausible':    return null;          // durchgezogen, aber halbtransparent (per opacity)
+    case 'unverified':   return '4 3';         // gestrichelt
+    case 'reformulated': return '1 3';         // gepunktet
+    default:             return null;
+  }
+}
+
+function evidenceOpacity(ev) {
+  switch (ev) {
+    case 'verified':     return 0.85;
+    case 'plausible':    return 0.65;
+    case 'unverified':   return 0.55;
+    case 'reformulated': return 0.55;
+    default:             return 0.7;
+  }
+}
+
+let showConfidence = true;
+let hideUnverified = false;
+
+NODES.forEach(n => {
+  const r   = nodeR(n);
+  const col = DOMAIN_COLORS[n.domain];
+  const imp = IMPACT_COLORS[n.impact];
+  const rgb = hexRgb(col);
+
+  const ng = nodeG.append('g')
+    .attr('transform', `translate(${n.x},${n.y})`)
+    .attr('class', `node-group domain-${n.domain} evidence-${n.evidence || 'na'}`)
+    .style('cursor', 'pointer')
+    .on('mouseenter', (ev) => onHover(ev, n))
+    .on('mouseleave', onLeave)
+    .on('click', () => onSelect(n));
+
+  // Glow halo
+  ng.append('circle')
+    .attr('r', r + 6)
+    .attr('fill', col)
+    .attr('opacity', 0.07)
+    .attr('filter', `url(#glow-${n.domain})`);
+
+  if (n.order > 0) {
+    // Konfidenzband (low–high) als breiterer transparenter Bogen
+    if (n.prob_low !== undefined && n.prob_high !== undefined) {
+      const arcConf = d3.arc()
+        .innerRadius(r + 4).outerRadius(r + 9)
+        .startAngle(-Math.PI / 2 + n.prob_low * Math.PI * 2)
+        .endAngle(-Math.PI / 2 + n.prob_high * Math.PI * 2);
+      ng.append('path')
+        .attr('d', arcConf)
+        .attr('fill', col)
+        .attr('opacity', 0.25)
+        .attr('class', 'conf-band');
+    }
+
+    // Background prob arc
+    const arcBg = d3.arc()
+      .innerRadius(r + 5).outerRadius(r + 8)
+      .startAngle(-Math.PI / 2)
+      .endAngle(-Math.PI / 2 + Math.PI * 2);
+    ng.append('path').attr('d', arcBg).attr('fill', 'rgba(255,255,255,0.04)');
+
+    // Filled prob arc (Punktschätzer)
+    const arcFg = d3.arc()
+      .innerRadius(r + 5).outerRadius(r + 8)
+      .startAngle(-Math.PI / 2)
+      .endAngle(-Math.PI / 2 + n.probability * Math.PI * 2)
+      .cornerRadius(2);
+    ng.append('path').attr('d', arcFg).attr('fill', col).attr('opacity', 0.85)
+      .attr('class', 'prob-arc');
+  }
+
+  // Main circle
+  const dash = evidenceStroke(n.evidence);
+  const opc  = n.order === 0 ? 0.9 : evidenceOpacity(n.evidence);
+  const circle = ng.append('circle')
+    .attr('r', r)
+    .attr('fill', `rgba(${rgb},0.13)`)
+    .attr('stroke', col)
+    .attr('stroke-width', n.order === 0 ? 2.5 : 1.5)
+    .attr('stroke-opacity', opc)
+    .attr('class', 'node-circle');
+  if (dash) circle.attr('stroke-dasharray', dash);
+
+  // Impact dot (top-right)
+  if (n.order > 0) {
+    ng.append('circle')
+      .attr('cx', r * 0.68).attr('cy', -(r * 0.68))
+      .attr('r', 4)
+      .attr('fill', imp)
+      .attr('stroke', '#060a14')
+      .attr('stroke-width', 1.5);
+  }
+
+  // Pulse ring on root
+  if (n.order === 0) {
+    const ring = ng.append('circle')
+      .attr('r', r + 16)
+      .attr('fill', 'none')
+      .attr('stroke', col)
+      .attr('stroke-width', 1)
+      .attr('stroke-opacity', 0)
+      .attr('class', 'pulse-ring');
+    ring.append('animate')
+      .attr('attributeName', 'r')
+      .attr('values', `${r+4};${r+22}`)
+      .attr('dur', '2.5s')
+      .attr('repeatCount', 'indefinite');
+    ring.append('animate')
+      .attr('attributeName', 'stroke-opacity')
+      .attr('values', '0.35;0')
+      .attr('dur', '2.5s')
+      .attr('repeatCount', 'indefinite');
+  }
+
+  // Text labels
+  const lines = n.label.split('\n');
+  const fs = n.order === 0 ? 11 : n.order === 1 ? 9 : 8;
+  const lh = fs + 2;
+  lines.forEach((line, i) => {
+    const yOff = (i - (lines.length - 1) / 2) * lh;
+    ng.append('text')
+      .attr('y', yOff + 0.5)
+      .attr('text-anchor', 'middle')
+      .attr('dominant-baseline', 'middle')
+      .attr('fill', n.order === 0 ? '#fff' : '#e2e8f0')
+      .attr('font-size', `${fs}px`)
+      .attr('font-weight', n.order === 0 ? '700' : '500')
+      .attr('font-family', 'Inter,-apple-system,sans-serif')
+      .attr('pointer-events', 'none')
+      .text(line);
+  });
+
+  // Domain icon below order-1
+  if (n.order === 1) {
+    ng.append('text')
+      .attr('y', r + 15)
+      .attr('text-anchor', 'middle')
+      .attr('font-size', '11px')
+      .attr('opacity', 0.65)
+      .attr('pointer-events', 'none')
+      .text(DOMAIN_ICONS[n.domain] || '');
+  }
+
+  // Unverified Warn-Marker (kleines Dreieck oben-links)
+  if (n.evidence === 'unverified' && n.order > 0) {
+    ng.append('text')
+      .attr('x', -(r * 0.7))
+      .attr('y', -(r * 0.55))
+      .attr('fill', '#fbbf24')
+      .attr('font-size', '11px')
+      .attr('font-weight', '700')
+      .attr('pointer-events', 'none')
+      .attr('class', 'warn-marker')
+      .text('⚠');
+  }
+});
+
+// ─── CENTER & ZOOM ────────────────────────────────────────────────────────────
+
+function center() {
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  g.attr('transform', `translate(${W/2},${H/2})`);
+}
+center();
+
+const zoom = d3.zoom()
+  .scaleExtent([0.30, 2.8])
+  .on('zoom', ev => {
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    g.attr('transform',
+      `translate(${W/2 + ev.transform.x},${H/2 + ev.transform.y}) scale(${ev.transform.k})`);
+  });
+
+// Initialer Zoom etwas weiter rausgesetzt, damit alle 3rd-order-Knoten sichtbar sind
+d3.select('#graph-svg').call(zoom).call(zoom.transform, d3.zoomIdentity.scale(0.75));
+window.addEventListener('resize', center);
+
+// ─── TOOLTIP ─────────────────────────────────────────────────────────────────
+
+const tt    = document.getElementById('tooltip');
+const ttTitle = document.getElementById('tt-title');
+const ttDom   = document.getElementById('tt-domain');
+const ttBar   = document.getElementById('tt-bar');
+const ttRange = document.getElementById('tt-range');
+const ttVal   = document.getElementById('tt-val');
+const ttStat  = document.getElementById('tt-stat');
+const ttEv    = document.getElementById('tt-evidence');
+
+const EV_LABELS = {
+  verified: 'belegt',
+  plausible: 'plausibel',
+  unverified: 'unbelegt',
+  reformulated: 'umformuliert',
+};
+
+function onHover(ev, n) {
+  const rect = wrap.getBoundingClientRect();
+  const x = ev.clientX - rect.left;
+  const y = ev.clientY - rect.top;
+
+  ttTitle.textContent = n.label.replace(/\n/g, ' ');
+
+  const domLabel = n.domain === 'decision' ? 'Entscheidung' : DOMAIN_LABELS[n.domain];
+  ttDom.textContent = domLabel;
+  ttDom.style.color = DOMAIN_COLORS[n.domain];
+
+  const pct = Math.round(n.probability * 100);
+  ttBar.style.width = `${pct}%`;
+  ttBar.style.background = DOMAIN_COLORS[n.domain];
+  ttVal.textContent = `${pct}%`;
+  ttVal.style.color = DOMAIN_COLORS[n.domain];
+
+  if (n.prob_low !== undefined && n.prob_high !== undefined && showConfidence) {
+    ttRange.style.display = 'block';
+    ttRange.style.left = `${n.prob_low * 100}%`;
+    ttRange.style.width = `${(n.prob_high - n.prob_low) * 100}%`;
+  } else {
+    ttRange.style.display = 'none';
+  }
+
+  ttStat.textContent = n.stat || '';
+  ttStat.style.display = n.stat ? 'block' : 'none';
+
+  if (n.evidence) {
+    ttEv.textContent = EV_LABELS[n.evidence] || n.evidence;
+    ttEv.className = `tt-evidence ev-${n.evidence}`;
+    ttEv.style.display = 'inline-block';
+  } else {
+    ttEv.style.display = 'none';
+  }
+
+  const tW = 240, tH = 130;
+  const xPos = x + 16 + tW > wrap.clientWidth ? x - tW - 10 : x + 16;
+  const yPos = y - 10;
+  tt.style.left = `${xPos}px`;
+  tt.style.top  = `${yPos}px`;
+  tt.classList.add('show');
+}
+
+function onLeave() { tt.classList.remove('show'); }
+
+// ─── DETAIL PANEL ────────────────────────────────────────────────────────────
+
+const panel      = document.getElementById('detail-panel');
+const dTitle     = document.getElementById('detail-title');
+const dOrder     = document.getElementById('detail-order');
+const dIcon      = document.getElementById('detail-icon');
+const dProbVal   = document.getElementById('detail-prob-val');
+const dProbBar   = document.getElementById('detail-prob-bar');
+const dProbRange = document.getElementById('detail-prob-range');
+const dProbRangeVals = document.getElementById('detail-prob-range-vals');
+const dImpact    = document.getElementById('detail-impact');
+const dEvidence  = document.getElementById('detail-evidence');
+const dStatSect  = document.getElementById('sect-stat');
+const dStatText  = document.getElementById('detail-stat-text');
+const dSrcSect   = document.getElementById('sect-source');
+const dSrcText   = document.getElementById('detail-source-text');
+const dNoteSect  = document.getElementById('sect-note');
+const dNoteText  = document.getElementById('detail-note-text');
+const dConns     = document.getElementById('detail-conns');
+
+const ORDER_LABELS = ['Entscheidung', '1. Ordnung', '2. Ordnung', '3. Ordnung'];
+const IMPACT_LABELS = { positive: '↑ Positiver Effekt', negative: '↓ Negativer Effekt', neutral: '→ Neutraler Effekt' };
+const IMPACT_BG = { positive: 'rgba(16,185,129,0.12)', negative: 'rgba(239,68,68,0.12)', neutral: 'rgba(148,163,184,0.1)' };
+
+function onSelect(n) {
+  panel.classList.add('open');
+
+  const col = DOMAIN_COLORS[n.domain];
+  dIcon.textContent = n.order === 0 ? '⚡' : (DOMAIN_ICONS[n.domain] || '◎');
+  dIcon.style.background = `rgba(${hexRgb(col)},0.14)`;
+
+  dTitle.textContent = n.label.replace(/\n/g, ' ');
+  dOrder.textContent = ORDER_LABELS[n.order] + (n.domain !== 'decision' ? ' · ' + DOMAIN_LABELS[n.domain] : '');
+
+  const pct = Math.round(n.probability * 100);
+  dProbVal.textContent = `${pct}%`;
+  dProbVal.style.color = col;
+  dProbBar.style.width = `${pct}%`;
+  dProbBar.style.background = col;
+
+  if (n.prob_low !== undefined && n.prob_high !== undefined) {
+    dProbRange.style.left = `${n.prob_low * 100}%`;
+    dProbRange.style.width = `${(n.prob_high - n.prob_low) * 100}%`;
+    dProbRange.style.display = 'block';
+    dProbRangeVals.textContent = `Spanne ${Math.round(n.prob_low*100)} – ${Math.round(n.prob_high*100)} %`;
+    document.getElementById('detail-prob-range-text').style.display = 'flex';
+  } else {
+    dProbRange.style.display = 'none';
+    document.getElementById('detail-prob-range-text').style.display = 'none';
+  }
+
+  dImpact.textContent = IMPACT_LABELS[n.impact];
+  dImpact.style.background = IMPACT_BG[n.impact];
+  dImpact.style.color = IMPACT_COLORS[n.impact];
+
+  if (n.evidence) {
+    dEvidence.textContent = EV_LABELS[n.evidence] || n.evidence;
+    dEvidence.className = `evidence-badge ev-${n.evidence}`;
+    dEvidence.style.display = 'inline-flex';
+  } else {
+    dEvidence.style.display = 'none';
+  }
+
+  if (n.stat) {
+    dStatSect.style.display = 'block';
+    dStatText.textContent = n.stat;
+  } else { dStatSect.style.display = 'none'; }
+
+  if (n.source) {
+    dSrcSect.style.display = 'block';
+    dSrcText.textContent = n.source;
+  } else { dSrcSect.style.display = 'none'; }
+
+  if (n.note) {
+    dNoteSect.style.display = 'block';
+    dNoteText.textContent = n.note;
+  } else { dNoteSect.style.display = 'none'; }
+
+  dConns.innerHTML = '';
+  const children = NODES.filter(c => c.parent === n.id);
+  children.forEach(c => {
+    const ccol = DOMAIN_COLORS[c.domain];
+    const el = document.createElement('div');
+    el.className = 'conn-item';
+    el.innerHTML = `
+      <span class="conn-arrow" style="color:${ccol}">→</span>
+      <span>${c.label.replace(/\n/g,' ')}</span>
+      <span class="conn-prob">${Math.round(c.probability*100)}%</span>`;
+    el.style.cursor = 'pointer';
+    el.addEventListener('click', () => onSelect(c));
+    dConns.appendChild(el);
+  });
+
+  const crosses = CROSS_EFFECTS.filter(e => e.from === n.id || e.to === n.id);
+  crosses.forEach(e => {
+    const otherId = e.from === n.id ? e.to : e.from;
+    const other = byId[otherId];
+    if (!other) return;
+    const el = document.createElement('div');
+    el.className = 'conn-item';
+    el.style.borderTop = '1px solid rgba(255,255,255,0.04)';
+    el.style.paddingTop = '8px';
+    el.style.marginTop = '2px';
+    el.innerHTML = `
+      <span class="conn-arrow" style="color:#475569">⟷</span>
+      <span style="color:#94a3b8">${e.label}: ${other.label.replace(/\n/g,' ')}</span>`;
+    el.style.cursor = 'pointer';
+    el.addEventListener('click', () => onSelect(other));
+    dConns.appendChild(el);
+  });
+
+  if (dConns.children.length === 0) {
+    dConns.innerHTML = '<span style="color:#334155;font-size:11px">Keine weiteren Verbindungen</span>';
+  }
+}
+
+document.getElementById('detail-close').addEventListener('click', () => {
+  panel.classList.remove('open');
+});
+
+// ─── SIDEBAR INTERACTIONS ────────────────────────────────────────────────────
+
+document.querySelectorAll('.time-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+document.querySelectorAll('.domain-filter').forEach(el => {
+  el.addEventListener('click', () => {
+    el.classList.toggle('active');
+    const domain = el.dataset.domain;
+    const active = el.classList.contains('active');
+    d3.selectAll(`.node-group.domain-${domain}`)
+      .transition().duration(250)
+      .attr('opacity', active ? 1 : 0.08);
+    d3.selectAll(`.edge.domain-${domain}`)
+      .transition().duration(250)
+      .attr('stroke-opacity', active ? 0.22 : 0.03);
+  });
+});
+
+// Toggle Konfidenzbänder
+document.getElementById('toggle-confidence').addEventListener('click', () => {
+  showConfidence = !showConfidence;
+  const el = document.getElementById('toggle-confidence');
+  el.classList.toggle('toggle-on', showConfidence);
+  d3.selectAll('.conf-band')
+    .transition().duration(250)
+    .attr('opacity', showConfidence ? 0.25 : 0);
+});
+
+// Toggle unverified ausblenden
+document.getElementById('toggle-unverified').addEventListener('click', () => {
+  hideUnverified = !hideUnverified;
+  const el = document.getElementById('toggle-unverified');
+  el.classList.toggle('toggle-on', hideUnverified);
+  d3.selectAll('.node-group.evidence-unverified')
+    .transition().duration(250)
+    .attr('opacity', hideUnverified ? 0.12 : 1);
+});
+
+</script>
+</body>
+</html>
